@@ -150,7 +150,7 @@ bool TriggerEffectGenerator::MultiplePositionFeedback(byte *destinationArray, in
 	{
 		return amp > 8;
 	};
-	if (std::find_if(strength.begin(), strength.end(), isInvalid) == strength.end())
+	if (std::ranges::find_if(strength.begin(), strength.end(), isInvalid) == strength.end())
 	{
 		uint32_t forceZones = 0;
 		uint16_t activeZones = 0;
@@ -216,7 +216,7 @@ bool TriggerEffectGenerator::MultiplePositionVibration(byte *destinationArray, i
 	{
 		return amp > 8;
 	};
-	if (frequency > 0 && std::find_if(amplitude.begin(), amplitude.end(), isInvalid) == amplitude.end())
+	if (frequency > 0 && std::ranges::find_if(amplitude.begin(), amplitude.end(), isInvalid) == amplitude.end())
 	{
 		uint32_t strengthZones = 0;
 		uint16_t activeZones = 0;
