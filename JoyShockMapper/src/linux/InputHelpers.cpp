@@ -620,11 +620,19 @@ void initConsole(std::function<void()>)
 	});
 }
 
-static int xErrorHandler(void*, void*) { return 0; }
+static int xErrorHandler(void*, void*)
+{ 
+	return 0;
+}
 
 std::tuple<std::string, std::string> GetActiveWindowName()
 {
-	
+	// Non-X11 Path
+	const char* sessionType = getenv("XDG_SESSION_TYPE");
+	if (sessionType && strcmp(sessionType, "x11") != 0) {
+    return {"", ""};
+	}
+	// X11 Path
 	if (X11Display == nullptr)
 	{
 		static auto *libX11 = ::dlopen("libX11.so", RTLD_LAZY);
