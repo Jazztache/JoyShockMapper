@@ -1,6 +1,7 @@
 #pragma once
 
 #include "JoyShockMapper.h"
+#include "PlatformDefinitions.h"
 
 struct Indicator
 {
@@ -13,15 +14,21 @@ class Gamepad
 
 public:
 	typedef function<void(uint8_t largeMotor, uint8_t smallMotor, Indicator indicator)> Callback;
+	using TimePoint = std::chrono::time_point<std::chrono::steady_clock>;
 
 protected:
-	Gamepad() { }
+	Gamepad();
 
 public:
 	static Gamepad* getNew(ControllerScheme scheme, Callback notification = nullptr);
-	virtual ~Gamepad() { }
+	static inline size_t getCount()
+	{
+		return _count;
+	}
 
-	virtual bool isInitialized(std::string* errorMsg = nullptr) const = 0;
+	virtual ~Gamepad();
+
+	virtual bool isInitialized(string* errorMsg = nullptr) const = 0;
 	inline string getError() const
 	{
 		return _errorMsg;
@@ -33,12 +40,13 @@ public:
 	virtual void setStick(float x, float y, bool isLeft) = 0;
 	virtual void setLeftTrigger(float) = 0;
 	virtual void setRightTrigger(float) = 0;
-	virtual void setGyro(float accelX, float accelY, float accelZ, float gyroX, float gyroY, float gyroZ) = 0;
-	virtual void setTouchState(std::optional<FloatXY> press1, std::optional<FloatXY> press2) = 0;
+	virtual void setGyro(TimePoint now, float accelX, float accelY, float accelZ, float gyroX, float gyroY, float gyroZ) = 0;
+	virtual void setTouchState(optional<FloatXY> press1, optional<FloatXY> press2) = 0;
 	virtual void update() = 0;
 
 	virtual ControllerScheme getType() const = 0;
 
 protected:
-	std::string _errorMsg;
+	string _errorMsg;
+	static size_t _count;
 };

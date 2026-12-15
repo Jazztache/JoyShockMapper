@@ -23,12 +23,12 @@ struct AdaptiveTriggerSetting
 {
 	AdaptiveTriggerMode mode = AdaptiveTriggerMode::ON;
 	// Keep these 6 fields next to each other and the same type
-	uint16_t start = 0;     
-    uint16_t end = 0;       
-    uint16_t force = 0;
-    uint16_t frequency = 0; 
-	uint16_t forceExtra = 0; 
-	uint16_t frequencyExtra = 0; 
+	uint16_t start = 0;
+	uint16_t end = 0;
+	uint16_t force = 0;
+	uint16_t frequency = 0;
+	uint16_t forceExtra = 0;
+	uint16_t frequencyExtra = 0;
 };
 
 // Defined in operators.cpp
@@ -186,6 +186,7 @@ public:
 	static JslWrapper* getNew();
 
 	virtual int ConnectDevices() = 0;
+	virtual int GetDeviceCount() = 0;
 	virtual int GetConnectedDeviceHandles(int* deviceHandleArray, int size) = 0;
 	virtual void DisconnectAndDisposeAll() = 0;
 	virtual JOY_SHOCK_STATE GetSimpleState(int deviceId) = 0;

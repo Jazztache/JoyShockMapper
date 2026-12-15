@@ -1,6 +1,7 @@
 #pragma once
 
 #include "JoyShockMapper.h"
+#include "PlatformDefinitions.h"
 
 // The list of different function that can be bound in the mapping
 class EventActionIf
@@ -8,7 +9,7 @@ class EventActionIf
 public:
 	typedef function<void(EventActionIf *)> Callback;
 
-	virtual void RegisterInstant(BtnEvent evt) = 0;
+	virtual void RegisterInstant(BtnEvent evt, Callback cb) = 0;
 	virtual void ApplyGyroAction(KeyCode gyroAction) = 0;
 	virtual void RemoveGyroAction() = 0;
 	virtual void SetRumble(int smallRumble, int bigRumble) = 0;
@@ -31,6 +32,7 @@ public:
 		None,
 		Toggle,
 		Instant,
+		Release,
 		INVALID
 	};
 	enum class EventModifier
@@ -48,7 +50,7 @@ public:
 	static const Mapping NO_MAPPING;
 
 	// This functor nees to be set to way to validate a command line string;
-	static function<bool(in_string)> _isCommandValid;
+	static function<bool(string_view)> _isCommandValid;
 
 	friend istream &operator>>(istream &in, Mapping &mapping);
 	friend ostream &operator<<(ostream &out, const Mapping &mapping);
@@ -67,19 +69,19 @@ private:
 public:
 	Mapping() = default;
 
-	Mapping(in_string mapping);
+	Mapping(string_view mapping);
 
 	Mapping(int dummy)
 	  : Mapping()
 	{
 	}
 
-	std::string_view description() const
+	string_view description() const
 	{
 		return _description;
 	}
 
-	std::string_view command() const
+	string_view command() const
 	{
 		return _command;
 	}

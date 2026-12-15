@@ -9,7 +9,7 @@ static unsigned int _delegateID = 1;
 
 class JSMVariableBase
 {
-	public:
+public:
 	virtual ~JSMVariableBase() = default;
 
 	string_view label() const
@@ -17,7 +17,7 @@ class JSMVariableBase
 		return _label;
 	}
 
-	void updateLabel(in_string label)
+	void updateLabel(string_view label)
 	{
 		_label = label;
 	}
@@ -31,7 +31,7 @@ private:
 
 // JSMVariable is a wrapper class for an underlying variable of type T.
 // This class allows other parts of the code be notified of when it changes value.
-// It also has a default value defined at construction that can be assigned on Reset.
+// It also has a default value defined at construction that can be assigned on reset.
 // Finally it has a customizable filter function, to restrict possible values.
 // Setter functions return the object itself so they can be chained.
 template<typename T>
@@ -119,7 +119,7 @@ public:
 		return false;
 	}
 
-	// Reset the variable by assigning it its default value.
+	// reset the variable by assigning it its default value.
 	JSMVariable *reset() override
 	{
 		// Use operator to enable notification
@@ -161,7 +161,7 @@ public:
 	}
 };
 
-// A chorded variable alternate values depending on buttons enabling the chorded value
+// A chorded variable alternate values depending on _buttons enabling the chorded value
 template<typename T>
 class ChordedVariable : public JSMVariable<T>
 {
@@ -272,6 +272,35 @@ public:
 // A combo map is an item of _simMappings below. It holds an alternative variable when ButtonID is pressed.
 typedef pair<const ButtonID, JSMVariable<Mapping>> ComboMap;
 
+class MapIterator
+{
+	const map<ButtonID, JSMVariable<Mapping>> *_mapping;
+	map<ButtonID, JSMVariable<Mapping>>::const_iterator _iter;
+
+public:
+	MapIterator(const map<ButtonID, JSMVariable<Mapping>> &mapping)
+	  : _mapping(&mapping)
+	  , _iter(_mapping->begin())
+	{
+	}
+
+	operator bool() const
+	{
+		return _iter != _mapping->cend();
+	}
+
+	void operator++()
+	{
+		_iter++;
+	}
+
+	const ComboMap *operator->() const
+	{
+		return &*_iter;
+	}
+};
+
+
 // Button mappings includes not only chorded mappings, but also simultaneous press mappings
 class JSMButton : public ChordedVariable<Mapping>
 {
@@ -281,36 +310,42 @@ public:
 
 protected:
 	map<ButtonID, JSMVariable<Mapping>> _simMappings;
+	map<ButtonID, JSMVariable<Mapping>> _diagMappings;
 
 	// Store listener IDs for its sim presses. This is required for Cross updates
-	map<ButtonID, unsigned int> _simListeners;
+	map<ButtonID, unsigned int> _mapping;
 
 public:
 	JSMButton(ButtonID id, Mapping def)
 	  : ChordedVariable(def)
 	  , _id(id)
 	  , _simMappings()
-	  , _simListeners()
+	  , _diagMappings()
+	  , _mapping()
 	{
 	}
 
 	virtual ~JSMButton()
 	{
-		for (auto id : _simListeners)
+		for (auto id : _mapping)
 		{
-			_simMappings[id.first].removeOnChangeListener(id.second);
+			if (!_simMappings[id.first].removeOnChangeListener(id.second))
+			{
+				_diagMappings[id.first].removeOnChangeListener(id.second);
+			}
 		}
 	}
 
 	// Obtain the Variable for a sim press if any.
-	const ComboMap *getSimMap(ButtonID simBtn) const
+	MapIterator getSimMapIter() const
 	{
-		if (simBtn > ButtonID::NONE)
-		{
-			auto existingSim = _simMappings.find(simBtn);
-			return existingSim != _simMappings.cend() ? &*existingSim : nullptr;
-		}
-		return nullptr;
+		return MapIterator(_simMappings);
+	}
+
+	// Obtain the Variable for a sim press if any.
+	MapIterator getDiagMapIter() const
+	{
+		return MapIterator(_diagMappings);
 	}
 
 	// Double Press mappings are stored in the chorded variables
@@ -321,10 +356,14 @@ public:
 	}
 
 	// Indicate whether any sim press mappings are present
-	// This function additionally removes any empty sim mappings.
 	inline bool hasSimMappings() const
 	{
 		return !_simMappings.empty();
+	}
+
+	inline bool hasDiagMappings() const
+	{
+		return !_diagMappings.empty();
 	}
 
 	virtual Mapping set(Mapping baseValue) override
@@ -367,15 +406,28 @@ public:
 		return string();
 	}
 
+	string getDiagPressName(ButtonID simBtn) const
+	{
+		if (simBtn > ButtonID::NONE)
+		{
+			stringstream ss;
+			ss << simBtn << '*' << _id;
+			return ss.str();
+		}
+		return string();
+	}
+
 	// Resetting a button also clears all assigned sim presses
 	virtual JSMButton *reset() override
 	{
 		ChordedVariable<Mapping>::reset();
-		for (auto id : _simListeners)
+		for (auto id : _mapping)
 		{
 			_simMappings[id.first].removeOnChangeListener(id.second);
+			_diagMappings[id.first].removeOnChangeListener(id.second);
 		}
 		_simMappings.clear();
+		_diagMappings.clear();
 		return this;
 	}
 
@@ -384,21 +436,43 @@ public:
 	// to be updated when this value changes.
 	JSMVariable<Mapping> *atSimPress(ButtonID chord)
 	{
-		auto existingSim = getSimMap(chord);
-		if (!existingSim)
+		auto existingSim = _simMappings.find(chord);
+		if (existingSim == _simMappings.end())
 		{
 			JSMVariable<Mapping> var(*this, Mapping());
 			_simMappings.emplace(chord, var);
-			_simListeners[chord] = _simMappings[chord].addOnChangeListener(
-			  bind(&SimPressCrossUpdate, chord, _id, placeholders::_1));
+			_mapping[chord] = _simMappings[chord].addOnChangeListener(
+			  bind(&updateSimPressPartner, chord, _id, placeholders::_1));
 		}
 		return &_simMappings[chord];
 	}
 
+	// Get the SimPress variable, creating one if required.
+	// An additional listener is required for the complementary sim press
+	// to be updated when this value changes.
+	JSMVariable<Mapping> *atDiagPress(ButtonID chord)
+	{
+		auto existingDiag = _diagMappings.find(chord);
+		if (existingDiag == _diagMappings.end())
+		{
+			JSMVariable<Mapping> var(*this, Mapping());
+			_diagMappings.emplace(chord, var);
+			_mapping[chord] = _diagMappings[chord].addOnChangeListener(
+			  bind(&updateDiagPressPartner, chord, _id, placeholders::_1));
+		}
+		return &_diagMappings[chord];
+	}
+
 	const JSMVariable<Mapping> *atSimPress(ButtonID chord) const
 	{
-		auto existingSim = getSimMap(chord);
-		return existingSim ? &existingSim->second : nullptr;
+		auto existingSim = _simMappings.find(chord);
+		return existingSim != _simMappings.end() ? &existingSim->second : nullptr;
+	}
+
+	const JSMVariable<Mapping> *atDiagPress(ButtonID chord) const
+	{
+		auto existingSim = _diagMappings.find(chord);
+		return existingSim != _diagMappings.end() ? &existingSim->second : nullptr;
 	}
 
 	void processChordRemoval(ButtonID chord, const JSMVariable<Mapping> *value)
@@ -421,6 +495,18 @@ public:
 			if (chordVar != _simMappings.end())
 			{
 				_simMappings.erase(chordVar);
+			}
+		}
+	}
+
+	void processDiagPressRemoval(ButtonID chord, const JSMVariable<Mapping> *value)
+	{
+		if (value && value->value() == Mapping::NO_MAPPING)
+		{
+			auto chordVar = _diagMappings.find(chord);
+			if (chordVar != _diagMappings.end())
+			{
+				_diagMappings.erase(chordVar);
 			}
 		}
 	}
