@@ -409,6 +409,11 @@ public:
 	{
 		TOUCH_STATE state;
 		memset(&state, 0, sizeof(TOUCH_STATE));
+		// If the controller has no touchpad....
+		if (SDL_GetNumGamepadTouchpads(_controllerMap[deviceId]->_sdlController) == 0) {
+			return state;
+		}
+		// But, if it does...
 		if (!SDL_GetGamepadTouchpadFinger(_controllerMap[deviceId]->_sdlController, 0, 0, &state.t0Down, &state.t0X, &state.t0Y, nullptr) || 
 			!SDL_GetGamepadTouchpadFinger(_controllerMap[deviceId]->_sdlController, 0, 1, &state.t1Down, &state.t1X, &state.t1Y, nullptr))
 		{
