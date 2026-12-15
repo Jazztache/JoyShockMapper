@@ -46,6 +46,7 @@ static int (*XGetInputFocus)(void *, X11Window *, int *);
 static int (*XFetchName)(void *, X11Window, char **);
 static X11Atom (*XInternAtom)(void *, const char *, int);
 static int (*XGetWindowProperty)(void *, X11Window, X11Atom, long, long, int, X11Atom, X11Atom *, int *, unsigned long *, unsigned long *, unsigned char **);
+static int(*XSetErrorHandler)(void *, void *) = nullptr;
 static int (*XFree)(void *);
 
 // Windows' mouse speed settings translate non-linearly to speed.
@@ -619,8 +620,11 @@ void initConsole(std::function<void()>)
 	});
 }
 
+static int xErrorHandler(void*, void*) { return 0; }
+
 std::tuple<std::string, std::string> GetActiveWindowName()
 {
+	
 	if (X11Display == nullptr)
 	{
 		static auto *libX11 = ::dlopen("libX11.so", RTLD_LAZY);
